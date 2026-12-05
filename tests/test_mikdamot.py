@@ -6,11 +6,11 @@ import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "mikdamot-check", "scripts"))
 import mikdamot as M  # noqa: E402
 
 R = M.load_rates()
-EX = os.path.join(os.path.dirname(__file__), "..", "examples")
+EX = os.path.join(os.path.dirname(__file__), "..", "mikdamot-check", "assets")
 
 
 def write_csv(rows):

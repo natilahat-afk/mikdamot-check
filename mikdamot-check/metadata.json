@@ -1,0 +1,53 @@
+{
+  "author": "natilahat-afk",
+  "version": "1.0.0",
+  "category": "tax-and-finance",
+  "tags": {
+    "he": [
+      "מקדמות",
+      "עצמאי",
+      "מס-הכנסה",
+      "ביטוח-לאומי",
+      "עוסק-מורשה",
+      "עוסק-פטור",
+      "רואה-חשבון",
+      "ישראל"
+    ],
+    "en": [
+      "mikdamot",
+      "freelancer",
+      "income-tax",
+      "bituach-leumi",
+      "osek-murshe",
+      "osek-patur",
+      "accountant",
+      "israel"
+    ]
+  },
+  "display_name": {
+    "he": "בדיקת מקדמות לעצמאים",
+    "en": "Self-Employed Advance Payments Check"
+  },
+  "display_description": {
+    "he": "אינו ייעוץ מס. בודק כל חודשיים אם המקדמות למס הכנסה ולביטוח לאומי מתאימות למה שהעצמאי באמת מרוויח, כדי שלא תגיע הפתעה בסוף השנה. קורא טבלת הכנסות והוצאות (אקסל, Google Sheets, ייצוא מתוכנת חשבוניות או מספרים בצ'אט), מציג רמזור ושלושה תרחישים, ואחרי שבוחרים תרחיש כותב מכתב לרואה החשבון עם המלצה אחת. מנובמבר מוסיף המלצה למקדמות של השנה הבאה, ומציע תזכורת לבדיקה הבאה. לעוסק מורשה, עוסק פטור, עסק זעיר ושכיר עם עסק בצד. אל תשתמשו לחברות, לדוח מע\"מ או להגשת הדוח השנתי.",
+    "en": "Not tax advice. Monthly check for Israeli self-employed (osek murshe, osek patur, esek za'ir, and salaried people with a side business) on whether their income-tax advances (mikdamot) and Bituach Leumi + health advances match what they actually earn. Reads an Excel/CSV of income and expenses (or a Google Sheet, an invoicing-software export, or numbers typed in chat), forecasts the year in three scenarios, and returns a traffic-light line, a one-page letter for the accountant, and an updated Excel. Asks which scenario to take to the accountant and writes one letter with one recommendation, adds a next-year advance recommendation from November, and offers a reminder every two months (before the 15th payment date). Use when a freelancer asks \"האם המקדמות שלי נכונות\", \"כמה אשלם בסוף שנה\", \"להעלות או להוריד מקדמות\", \"הפרש מס בסוף השנה\", \"מקדמות ביטוח לאומי\", or uploads an income/expense sheet. Do NOT use for companies (a separate company track is planned), VAT returns, or filing the annual return."
+  },
+  "supported_agents": [
+    "claude-code",
+    "cursor",
+    "github-copilot",
+    "windsurf",
+    "opencode",
+    "codex",
+    "gemini-cli"
+  ],
+  "openclaw": {
+    "requires": {
+      "bins": [
+        "python3"
+      ],
+      "env": []
+    },
+    "emoji": "🧾"
+  }
+}

@@ -13,17 +13,17 @@
 - 📊 אקסל מעודכן, ותבנית ריקה למי שאין לו
 
 ## התקנה
-מעתיקים את התיקייה לתיקיית הסקילים של הסוכן (ב-Claude Code: `~/.claude/skills/mikdamot-check`).
+מעתיקים את התיקייה `mikdamot-check/` (זו שבתוך הריפו) לתיקיית הסקילים של הסוכן (ב-Claude Code: `~/.claude/skills/mikdamot-check`).
 דרישות: Python 3.9+ ו-`openpyxl` (רק לאקסל).
 
 ## נסו
 ```
-python3 scripts/mikdamot.py check --data examples/sample-freelancer.csv \
-  --profile examples/sample-profile.json --as-of 2026-06-30 --outputs line,letter,excel --out out
+cd mikdamot-check && python3 scripts/mikdamot.py check --data assets/sample-freelancer.csv \
+  --profile assets/sample-profile.json --as-of 2026-06-30 --outputs line,letter,excel --out out
 ```
 הדוגמה בדויה לגמרי.
 
 ## בדיקות
 `python3 -m unittest discover -s tests`
 
-מקורות: `references/sources.md` · מאת נתי להט
+מקורות: `mikdamot-check/references/sources.md` · רישיון MIT · מאת נתי להט
