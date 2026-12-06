@@ -35,6 +35,12 @@ jobs:
           else
             echo "exists=0" >> "$GITHUB_OUTPUT"
           fi
+      - name: Build ZIP for Claude upload
+        if: steps.v.outputs.exists == '0'
+        run: |
+          find mikdamot-check -name '__pycache__' -prune -exec rm -rf {} +
+          zip -r -X mikdamot-check.zip mikdamot-check
+          unzip -l mikdamot-check.zip
       - name: Create GitHub Release
         if: steps.v.outputs.exists == '0'
         uses: softprops/action-gh-release@v2
@@ -43,6 +49,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           name: ${{ steps.v.outputs.tag }}
           generate_release_notes: true
+          files: mikdamot-check.zip
       - name: Attest build provenance
         if: steps.v.outputs.exists == '0'
         uses: actions/attest-build-provenance@v2
@@ -52,3 +59,4 @@ jobs:
             **/SKILL_HE.md
             **/metadata.json
             **/scripts/**
+            mikdamot-check.zip
