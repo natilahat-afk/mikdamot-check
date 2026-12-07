@@ -1,6 +1,6 @@
 {
   "author": "natilahat-afk",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "category": "tax-and-finance",
   "tags": {
     "he": [
@@ -11,7 +11,8 @@
       "עוסק-מורשה",
       "עוסק-פטור",
       "רואה-חשבון",
-      "ישראל"
+      "ישראל",
+      "מס-בריאות"
     ],
     "en": [
       "mikdamot",
@@ -21,16 +22,17 @@
       "osek-murshe",
       "osek-patur",
       "accountant",
-      "israel"
+      "israel",
+      "health-tax"
     ]
   },
   "display_name": {
-    "he": "בדיקת מקדמות לעצמאים",
-    "en": "Self-Employed Advance Payments Check"
+    "he": "בדיקת מקדמות לעצמאים: מס הכנסה וביטוח לאומי",
+    "en": "Self-Employed Advances Check: Income Tax + Bituach Leumi"
   },
   "display_description": {
-    "he": "אינו ייעוץ מס. בודק כל חודשיים אם המקדמות למס הכנסה ולביטוח לאומי מתאימות למה שהעצמאי באמת מרוויח, כדי שלא תגיע הפתעה בסוף השנה. קורא טבלת הכנסות והוצאות (אקסל, Google Sheets, ייצוא מתוכנת חשבוניות או מספרים בצ'אט), מציג רמזור ושלושה תרחישים, ואחרי שבוחרים תרחיש כותב מכתב לרואה החשבון עם המלצה אחת. מנובמבר מוסיף המלצה למקדמות של השנה הבאה, ומציע תזכורת לבדיקה הבאה. לעוסק מורשה, עוסק פטור, עסק זעיר ושכיר עם עסק בצד. אל תשתמשו לחברות, לדוח מע\"מ או להגשת הדוח השנתי.",
-    "en": "Not tax advice. Monthly check for Israeli self-employed (osek murshe, osek patur, esek za'ir, and salaried people with a side business) on whether their income-tax advances (mikdamot) and Bituach Leumi + health advances match what they actually earn. Reads an Excel/CSV of income and expenses (or a Google Sheet, an invoicing-software export, or numbers typed in chat), forecasts the year in three scenarios, and returns a traffic-light line, a one-page letter for the accountant, and an updated Excel. Asks which scenario to take to the accountant and writes one letter with one recommendation, adds a next-year advance recommendation from November, and offers a reminder every two months (before the 15th payment date). Use when a freelancer asks \"האם המקדמות שלי נכונות\", \"כמה אשלם בסוף שנה\", \"להעלות או להוריד מקדמות\", \"הפרש מס בסוף השנה\", \"מקדמות ביטוח לאומי\", or uploads an income/expense sheet. Do NOT use for companies (a separate company track is planned), VAT returns, or filing the annual return."
+    "he": "אינו ייעוץ מס. בודק כל חודשיים שני דברים בנפרד: את מקדמות מס הכנסה ואת מקדמות ביטוח לאומי ומס בריאות, ומראה אם הן מתאימות למה שהעצמאי באמת מרוויח, כדי שלא יגיע הפרש גדול בסוף השנה בשום אחד מהם. קורא טבלת הכנסות והוצאות (אקסל, Google Sheets, ייצוא מתוכנת חשבוניות או מספרים בצ'אט), מציג רמזור ושלושה תרחישים, ואחרי שבוחרים תרחיש כותב מכתב לרואה החשבון עם שתי המלצות נפרדות: שיעור מקדמות למס הכנסה, ועדכון הצהרת ההכנסה והמקדמה החודשית לביטוח לאומי. מנובמבר מוסיף המלצה לשנה הבאה, ומציע תזכורת לבדיקה הבאה. לעוסק מורשה, עוסק פטור, עסק זעיר ושכיר עם עסק בצד. אל תשתמשו לחברות, לדוח מע\"מ או להגשת הדוח השנתי.",
+    "en": "Not tax advice. Checks every two months, separately, both income-tax advances (mikdamot) and Bituach Leumi + health-tax advances for Israeli self-employed (osek murshe, osek patur, esek za'ir, and salaried people with a side business), so neither leaves a big balance due at year end. Reads an Excel/CSV of income and expenses (or a Google Sheet, an invoicing-software export, or numbers typed in chat), forecasts the year in three scenarios, shows a traffic light, then asks which scenario to take to the accountant and writes one letter with two separate recommendations: the income-tax advance rate, and the Bituach Leumi income declaration and monthly advance. Adds a next-year recommendation from November and offers a reminder every two months. Use when a freelancer asks \"האם המקדמות שלי נכונות\", \"כמה אשלם בסוף שנה\", \"להעלות או להוריד מקדמות\", \"הפרש מס בסוף השנה\", \"מקדמות ביטוח לאומי\", or uploads an income/expense sheet. Do NOT use for companies, VAT returns, or filing the annual return."
   },
   "supported_agents": [
     "claude-code",

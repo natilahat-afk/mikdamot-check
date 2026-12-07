@@ -1,19 +1,19 @@
 ---
 name: mikdamot-check
 description: >-
-  Not tax advice. Monthly check for Israeli self-employed (osek murshe, osek patur, esek za'ir, and
-  salaried people with a side business) on whether their income-tax advances (mikdamot) and Bituach
-  Leumi + health advances match what they actually earn. Reads an Excel/CSV of income and expenses
-  (or a Google Sheet, an invoicing-software export, or numbers typed in chat), forecasts the year in
-  three scenarios, and returns a traffic-light line, a one-page letter for the accountant, and an
-  updated Excel. Asks which scenario to take to the accountant and writes one letter with one
-  recommendation, adds a next-year advance recommendation from November, and offers a reminder every
-  two months (before the 15th payment date). Use when a freelancer asks "האם המקדמות שלי נכונות", "כמה אשלם בסוף שנה", "להעלות
-  או להוריד מקדמות", "הפרש מס בסוף השנה", "מקדמות ביטוח לאומי", or uploads an income/expense sheet.
-  Do NOT use for companies (a separate company track is planned), VAT returns, or filing the annual return.
+  Not tax advice. Checks every two months, separately, both income-tax advances (mikdamot) and Bituach Leumi +
+  health-tax advances for Israeli self-employed (osek murshe, osek patur, esek za'ir, and salaried people with
+  a side business), so neither leaves a big balance due at year end. Reads an Excel/CSV of income and expenses
+  (or a Google Sheet, an invoicing-software export, or numbers typed in chat), forecasts the year in three
+  scenarios, shows a traffic light, then asks which scenario to take to the accountant and writes one letter
+  with two separate recommendations: the income-tax advance rate, and the Bituach Leumi income declaration and
+  monthly advance. Adds a next-year recommendation from November and offers a reminder every two months. Use
+  when a freelancer asks "האם המקדמות שלי נכונות", "כמה אשלם בסוף שנה", "להעלות או להוריד מקדמות", "הפרש מס
+  בסוף השנה", "מקדמות ביטוח לאומי", or uploads an income/expense sheet. Do NOT use for companies, VAT returns,
+  or filing the annual return.
 ---
 
-# בדיקת מקדמות לעצמאים — מס הכנסה + ביטוח לאומי
+# בדיקת מקדמות לעצמאים — מס הכנסה + ביטוח לאומי ומס בריאות
 
 ## למה זה קיים
 
