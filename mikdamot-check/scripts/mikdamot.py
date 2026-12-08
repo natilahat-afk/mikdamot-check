@@ -45,8 +45,41 @@ INCOME_COL_ALIASES = ["הכנסה", "הכנסות", "income"]
 EXPENSE_COL_ALIASES = ["הוצאה", "הוצאות", "expense", "expenses"]
 DESC_ALIASES = ["תיאור", "פרטים", "לקוח", "ספק", "description", "details"]
 
-INCOME_WORDS = {"הכנסה", "הכנסות", "income", "חשבונית", "קבלה", "מכירה", "in"}
-EXPENSE_WORDS = {"הוצאה", "הוצאות", "expense", "קנייה", "רכישה", "out"}
+INCOME_WORDS = {"הכנסה", "הכנסות", "income", "חשבונית", "חשבונית מס", "חשבונית מס קבלה", "מכירה", "in", "invoice", "tax invoice"}
+EXPENSE_WORDS = {"הוצאה", "הוצאות", "expense", "expenses", "קנייה", "רכישה", "out"}
+RECEIPT_WORDS = {"קבלה", "receipt"}
+CREDIT_WORDS = {"חשבונית זיכוי", "זיכוי", "credit note", "credit"}
+
+
+def _starts(t, words):
+    """התאמה לפי מילה מלאה בתחילת התווית: 'הוצאה - דלק' = הוצאה, אבל 'קבלה' אינה 'קבלן'."""
+    for w in sorted({_norm(x) for x in words}, key=len, reverse=True):
+        if t == w or re.match(re.escape(w) + r"(?=[\s\-–:/(,.]|$)", t):
+            return True
+    return False
+
+
+def classify_label(label):
+    """סיווג תווית סוג: income / expense / receipt / credit / unknown, או None כשאין תווית."""
+    t = _norm(label)
+    if not t:
+        return None
+    if _starts(t, CREDIT_WORDS) or "זיכוי" in t:
+        return "credit"
+    if _starts(t, EXPENSE_WORDS):
+        return "expense"
+    if _starts(t, RECEIPT_WORDS):
+        return "receipt"
+    if _starts(t, INCOME_WORDS):
+        return "income"
+    return "unknown"
+
+
+UNKNOWN_PREFIX = "❓ "
+
+
+def count_he(n, one, many):
+    return one if n == 1 else "%d %s" % (n, many)
 
 
 def _norm(h):
@@ -131,6 +164,7 @@ def parse_transactions(path, business_type="murshe", vat_rate=0.18):
     i_inc = _find(headers, INCOME_COL_ALIASES)
     i_exp = _find(headers, EXPENSE_COL_ALIASES)
     notes, skipped, tx = [], 0, []
+    unknown, receipts, has_invoice = {}, [], False
     gross_mode = i_net is None and i_gross is not None and i_inc is None
     if gross_mode and business_type == "murshe":
         notes.append("בקובץ יש רק סכומים כולל מע\"מ. חילקתי ב-%.2f כדי לקבל סכום לפני מע\"מ." % (1 + vat_rate))
@@ -158,16 +192,36 @@ def parse_transactions(path, business_type="murshe", vat_rate=0.18):
                 continue
             if gross_mode and business_type == "murshe":
                 amt = amt / (1 + vat_rate)
-            t = _norm(cell(i_type)) if i_type is not None else ""
-            if t in {_norm(w) for w in INCOME_WORDS}:
-                kind = "income"
-            elif t in {_norm(w) for w in EXPENSE_WORDS}:
-                kind = "expense"
-            else:
+            label = cell(i_type) if i_type is not None else None
+            cls = classify_label(label)
+            if cls is None:
                 kind = "expense" if amt < 0 else "income"
-            pairs.append((kind, abs(amt)))
+            elif cls == "unknown":
+                # לא מנחשים: שורה עם סוג לא מוכר לא נספרת, ונשאלת בצ'אט
+                k = str(label).strip()
+                n, total = unknown.get(k, (0, 0.0))
+                unknown[k] = (n + 1, total + abs(amt))
+                continue
+            elif cls == "receipt":
+                receipts.append({"date": d, "kind": "income", "amount": round(abs(amt), 2)})
+                continue
+            elif cls == "credit":
+                kind = "income"
+                amt = -abs(amt)
+            else:
+                kind = cls
+                has_invoice = has_invoice or cls == "income"
+            pairs.append((kind, amt if cls == "credit" else abs(amt)))
         for kind, amt in pairs:
             tx.append({"date": d, "kind": kind, "amount": round(amt, 2)})
+    if receipts and has_invoice:
+        notes.append("בקובץ יש גם חשבוניות וגם קבלות (%s, %s). כדי לא לספור את אותה מכירה פעמיים, ספרתי רק את החשבוניות. "
+                     "אם הקבלות הן על מכירות אחרות, צריך לסמן אותן כ'הכנסה'." % (count_he(len(receipts), "קבלה אחת", "קבלות"), ils(sum(r["amount"] for r in receipts))))
+    else:
+        tx.extend(receipts)
+    if unknown:
+        parts = ["'%s' (%s, %s)" % (k, count_he(n, "שורה אחת", "שורות"), ils(v)) for k, (n, v) in sorted(unknown.items())]
+        notes.append(UNKNOWN_PREFIX + "שורות עם סוג שלא זיהיתי לא נספרו בחישוב: %s. האם הן הכנסה, הוצאה, או לא רלוונטיות?" % ", ".join(parts))
     if skipped:
         notes.append("%d שורות דולגו (בלי תאריך או סכום תקין)." % skipped)
     return tx, notes
@@ -215,12 +269,48 @@ def pension_effect(deposits, profit, rates):
     return deduction, credit_base * p["s45a_credit_rate"]
 
 
+def _is_woman(prof):
+    return str(prof.get("gender") or "").strip().lower() in ("woman", "f", "female", "אישה")
+
+
+def children_birth_years(prof):
+    """רשימת שנות לידה מהפרופיל, או None כשלא נמסר מידע על ילדים. 0 / 'אין' = אין ילדים."""
+    v = prof.get("children_birth_years")
+    if v in (None, ""):
+        c = prof.get("children")
+        if c in (0, "0", "אין", "none", "no", False):
+            return []
+        return None
+    if isinstance(v, (int, float)):
+        v = [v]
+    if isinstance(v, str):
+        if _norm(v) in ("0", "אין", "none", "no"):
+            return []
+        v = re.findall(r"\d{4}", v)
+    return [int(y) for y in v]
+
+
+def child_points(prof, rates):
+    years = children_birth_years(prof) or []
+    year = int(prof.get("tax_year") or rates["tax_year"])
+    role = str(prof.get("child_points_parent") or ("mother" if _is_woman(prof) else "father")).lower()
+    col = 2 if role == "mother" else 3
+    total = 0.0
+    for by in years:
+        age = year - by
+        for band in rates["child_credit_points"]["bands"]:
+            if band[0] <= age <= band[1]:
+                total += band[col]
+                break
+    return total
+
+
 def credit_points(prof, rates):
-    """נקודות זיכוי: ערך מפורש גובר; אחרת ברירת מחדל לפי מגדר (woman=2.75, man=2.25)."""
+    """נקודות זיכוי: ערך מפורש גובר; אחרת לפי מגדר (woman=2.75, man=2.25) ועוד נקודות לילדים לפי גיל."""
     if prof.get("credit_points") not in (None, ""):
         return float(prof["credit_points"])
-    g = str(prof.get("gender") or "").strip().lower()
-    return rates["default_credit_points"]["woman" if g in ("woman", "f", "female", "אישה") else "man"]
+    base = rates["default_credit_points"]["woman" if _is_woman(prof) else "man"]
+    return base + child_points(prof, rates)
 
 
 def liabilities(revenue, expenses, prof, rates):
@@ -305,18 +395,21 @@ def check(tx, prof, rates, as_of=None):
     rate_now = float(prof.get("mikdamot_rate_percent") or 0) / 100.0
     paid_tax = prof.get("mikdamot_paid_ytd")
     paid_tax = float(paid_tax) if paid_tax not in (None, "") else sc["ytd_income"] * rate_now
+    wh = float(prof.get("withholding_ytd") or 0)
+    wh_ratio = (wh / sc["ytd_income"]) if sc["ytd_income"] > 0 else 0.0
     bl_month = float(prof.get("bl_monthly_advance") or 0)
     paid_bl = prof.get("bl_paid_ytd")
     paid_bl = float(paid_bl) if paid_bl not in (None, "") else bl_month * as_of_month
     res = {"year": year, "as_of": as_of.isoformat(), "forecast": sc, "paid_tax_ytd": paid_tax,
-           "paid_bl_ytd": paid_bl, "scenarios": {}, "warnings": []}
+           "paid_bl_ytd": paid_bl, "withholding_ytd": wh, "scenarios": {}, "warnings": []}
     for name, s in sc["scenarios"].items():
         L = liabilities(s["revenue"], s["expenses"], prof, rates)
+        future_wh = s["rest_revenue"] * wh_ratio
         future_tax = s["rest_revenue"] * rate_now
         future_bl = bl_month * rem
-        gap_tax = L["income_tax"] - paid_tax - future_tax
+        gap_tax = L["income_tax"] - paid_tax - wh - future_wh - future_tax
         gap_bl = L["bl"] - paid_bl - future_bl
-        rec_rate = ((L["income_tax"] - paid_tax) / s["rest_revenue"] * 100) if s["rest_revenue"] > 0 else None
+        rec_rate = ((L["income_tax"] - paid_tax - wh - future_wh) / s["rest_revenue"] * 100) if s["rest_revenue"] > 0 else None
         rec_bl = ((L["bl"] - paid_bl) / rem) if rem > 0 else None
         res["scenarios"][name] = dict(L, revenue=s["revenue"], expenses=s["expenses"],
                                       gap_tax=gap_tax, gap_bl=gap_bl, gap_total=gap_tax + gap_bl,
@@ -347,6 +440,10 @@ def check(tx, prof, rates, as_of=None):
         res["warnings"].append("המקדמות ששולמו השנה לא הוזנו. הערכתי אותן כ-%s%% מההכנסות (%s). אם הסכום ששולם שונה, צריך לתקן אותו." % (prof.get("mikdamot_rate_percent"), ils(paid_tax)))
     if prof.get("bl_paid_ytd") in (None, "") and bl_month > 0:
         res["warnings"].append("ביטוח לאומי ששולם השנה לא הוזן. הערכתי %d חודשים × %s = %s." % (as_of_month, ils(bl_month), ils(paid_bl)))
+    if wh > 0:
+        res["warnings"].append("ניכוי במקור מלקוחות: %s מתחילת השנה (%.1f%% מההכנסות). הנחתי שימשיך באותו שיעור עד סוף השנה." % (ils(wh), wh_ratio * 100))
+    if children_birth_years(prof) is None and prof.get("credit_points") in (None, ""):
+        res["children_unknown"] = True
     if rate_now == 0 and bt != "zair":
         res["warnings"].append("לא הוזן שיעור מקדמות נוכחי. הנחתי שאין מקדמות עד סוף השנה.")
     if bl_month == 0:
@@ -408,12 +505,14 @@ def recommendation(res, prof, scenario):
     elif rem == 0:
         tax = "השנה הסתיימה. צפוי %s של כ-%s בדוח השנתי." % ("חוב" if x["gap_tax"] > 0 else "החזר", ils(abs(x["gap_tax"])))
     elif rem <= 3 and x["gap_tax"] > 0:
-        tax = "**תשלום יזום חד-פעמי של כ-%s למס הכנסה עכשיו.** נותרו %d חודשים, ושינוי שיעור היה מחייב שיעור חריג (כ-%.0f%%)." % (
+        tax = ("**תשלום יזום חד-פעמי של כ-%s למס הכנסה עכשיו.** נותרו %d חודשים, ושינוי שיעור היה מחייב שיעור חריג (כ-%.0f%%). "
+               "חלופה שכדאי לבדוק: הפקדה לפנסיה או לקרן השתלמות לעצמאים עד סוף השנה מקטינה את המס עצמו, ולפעמים עדיפה על תשלום.") % (
             ils(x["gap_tax"]), rem, x["recommended_rate"] or 0)
     elif x["gap_tax"] > 0:
         tax = "**להעלות את שיעור המקדמות מ-%s%% לכ-%.1f%%** מהמחזור, מהתקופה הבאה ועד סוף השנה." % (rate_now, x["recommended_rate"])
     else:
-        tax = "**להוריד את שיעור המקדמות מ-%s%% לכ-%.1f%%.** אחרת צפוי תשלום ביתר של כ-%s, שיחזור רק אחרי הדוח השנתי." % (
+        tax = ("**להוריד את שיעור המקדמות מ-%s%% לכ-%.1f%%.** אחרת צפוי תשלום ביתר של כ-%s, שיחזור רק אחרי הדוח השנתי. "
+               "אם יתברר בסוף השנה שהשיעור נמוך מדי, על החוב יחולו הפרשי הצמדה וריבית.") % (
             rate_now, x["recommended_rate"], ils(-x["gap_tax"]))
     bl_now = float(prof.get("bl_monthly_advance") or 0)
     if rem <= 3 and rem > 0 and abs(x["gap_bl"]) > max(1500, 0.05 * max(x["bl"], 1)):
@@ -426,6 +525,9 @@ def recommendation(res, prof, scenario):
     else:
         bl = "**לעדכן את הצהרת ההכנסה לביטוח לאומי לכ-%s בשנה**, כך שהמקדמה החודשית תעבור מ-%s לכ-%s עד סוף השנה." % (
             ils(x["profit"]), ils(bl_now), ils(x["recommended_bl_monthly"]))
+        if (x["recommended_bl_monthly"] or 0) < bl_now:
+            bl += (" הצהרת הכנסה נמוכה יותר עלולה להקטין גמלאות שמחושבות לפיה (למשל דמי לידה ודמי פגיעה בעבודה), "
+                   "ואם יתברר שההכנסה גבוהה יותר, ייתכנו הפרשי הצמדה וריבית.")
     return tax, bl
 
 
@@ -469,6 +571,17 @@ def write_ics(when, path):
         f.write(body)
 
 
+def points_note(prof):
+    if prof.get("credit_points") not in (None, ""):
+        return " (כפי שהוזן)"
+    years = children_birth_years(prof)
+    if years is None:
+        return " (לפי מגדר בלבד; לא נמסר מידע על ילדים)"
+    if not years:
+        return " (לפי מגדר, בלי ילדים)"
+    return " (לפי מגדר %s, לפי שנות הלידה %s)" % ("וילד אחד" if len(years) == 1 else "ו-%d ילדים" % len(years), ", ".join(str(y) for y in sorted(years)))
+
+
 def render_letter(res, prof, scenario="expected", ny=None):
     f = res["forecast"]
     x = res["scenarios"][scenario]
@@ -486,6 +599,7 @@ def render_letter(res, prof, scenario="expected", ny=None):
         "| הוצאות מתחילת השנה | %s |" % ils(f["ytd_expense"]),
         "| מקדמות מס הכנסה ששולמו | %s |" % ils(res["paid_tax_ytd"]),
         "| מקדמות ביטוח לאומי ששולמו | %s |" % ils(res["paid_bl_ytd"]),
+    ] + (["| ניכוי במקור מלקוחות | %s |" % ils(res["withholding_ytd"])] if res.get("withholding_ytd") else []) + [
         "",
         "## התחזית שבחרתי: %s" % SCEN_HE[scenario],
         "",
@@ -524,9 +638,13 @@ def render_letter(res, prof, scenario="expected", ny=None):
         lines += ["", "## הבדיקה הבאה", "", "%s, לפני תשלום המקדמה ב-15 לחודש. בודקים כל חודשיים." % res["next_check"]]
     lines += ["", "## הנחות החישוב", "",
               "- מדרגות מס, נקודות זיכוי ושיעורי ביטוח לאומי לשנת %d." % res["year"],
-              "- נקודות זיכוי: %s." % credit_points(prof, rates_for_letter()),
+              "- נקודות זיכוי: %s%s." % (credit_points(prof, rates_for_letter()), points_note(prof)),
               "- ניכוי 52% מדמי הביטוח הלאומי (בלי בריאות) מההכנסה החייבת. הנחה שיש לאמת.",
-              "- לא חושבו: מס יסף על הכנסות הוניות, זיכויים מיוחדים, ניכוי במקור, הוצאות שאינן מוכרות.",
+              "- לא חושבו: מס יסף על הכנסות הוניות, זיכויים מיוחדים, הוצאות שאינן מוכרות%s." % ("" if res.get("withholding_ytd") else ", ניכוי במקור (לא הוזן)"),
+              ] + ([
+              "- ההכנסה מהעסק חושבה בביטוח לאומי כהכנסה של עצמאי. מי שהוא גם שכיר ואינו עונה על הגדרת \"עצמאי\" בביטוח לאומי "
+              "(למשל בגלל היקף עבודה קטן) מחויב על ההכנסה הזו כ\"הכנסה שלא מעבודה\", בשיעורים אחרים. לוודא את הסיווג."
+              ] if float(prof.get("annual_salary") or 0) > 0 else []) + [
               "", "_מקור הכללים: סקילי Skills IL (agentskills.co.il). החישוב המחייב הוא של רשות המסים ושל המוסד לביטוח לאומי._"]
     return "\n".join(lines) + "\n"
 
@@ -576,7 +694,9 @@ PROFILE_FIELDS = {
     "tax_year": ("שנת מס", 2026),
     "business_type": ("סוג עוסק (murshe / patur / zair)", "murshe"),
     "gender": ("מגדר (man / woman)", None),
-    "credit_points": ("נקודות זיכוי (ריק = לפי מגדר)", None),
+    "credit_points": ("נקודות זיכוי (ריק = לפי מגדר וילדים)", None),
+    "children_birth_years": ("שנות לידה של הילדים, מופרדות בפסיק (0 = אין ילדים)", None),
+    "child_points_parent": ("ההורה שמקבל קצבת ילדים (mother / father, ריק = לפי מגדר)", None),
     "mikdamot_rate_percent": ("שיעור מקדמות מס הכנסה (%)", None),
     "mikdamot_paid_ytd": ("מקדמות מס הכנסה ששולמו השנה", None),
     "bl_monthly_advance": ("מקדמה חודשית לביטוח לאומי", None),
@@ -584,6 +704,7 @@ PROFILE_FIELDS = {
     "annual_salary": ("משכורת שנתית צפויה (אם גם שכיר)", None),
     "salary_tax_withheld": ("מס שינוכה מהמשכורת השנה", None),
     "pension_deposits": ("הפקדות פנסיה כעצמאי השנה", None),
+    "withholding_ytd": ("ניכוי במקור שנוכה מלקוחות השנה", None),
 }
 
 
@@ -654,8 +775,14 @@ def main(argv=None):
     tx, notes = parse_transactions(a.data, prof.get("business_type", "murshe"), rates["vat_rate"])
     as_of = dt.date.fromisoformat(a.as_of) if a.as_of else None
     res = check(tx, prof, rates, as_of)
+    res["chat_notes"] = [n[len(UNKNOWN_PREFIX):] for n in notes if n.startswith(UNKNOWN_PREFIX)]
+    notes = [n for n in notes if not n.startswith(UNKNOWN_PREFIX)]
+    if res["chat_notes"]:
+        notes.append("חלק מהשורות בקובץ לא זוהו ולא נספרו. החישוב חלקי עד שיתברר מה הן.")
     res["warnings"] = notes + res["warnings"]
-    res["chat_notes"] = []
+    if res.get("children_unknown"):
+        res["chat_notes"].append("לא ידוע אם יש ילדים מתחת לגיל 19. כל ילד מוסיף 0.5 עד 4.5 נקודות זיכוי (%s לנקודה בשנה), "
+                                 "וזה יכול לשנות את התוצאה באלפי שקלים. כמה ילדים ובאיזו שנה כל אחד נולד?" % ils(rates["credit_point_value"]))
     last_full = (dt.date.today().replace(day=1) - dt.timedelta(days=1))
     if dt.date.fromisoformat(res["as_of"]) < last_full.replace(day=1) and last_full.year == res["year"]:
         res["chat_notes"].append("אין בקובץ נתונים על %s. חודש שנגמר ולא הוזן מוריד את התחזית. האם לא הייתה הכנסה, או שהנתונים חסרים?" % last_full.strftime("%m/%Y"))

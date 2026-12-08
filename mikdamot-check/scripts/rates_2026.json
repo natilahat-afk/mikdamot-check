@@ -2,22 +2,52 @@
   "_note": "כל הסכומים שנתיים בש\"ח, שנת המס 2026. מקור: סקילי Skills IL (israeli-tax-returns 1.10.2, israeli-bituach-leumi 1.8.1, israeli-freelancer-ops 1.7.1). מתעדכנים כל ינואר.",
   "tax_year": 2026,
   "income_tax_brackets": [
-    [84120, 0.10],
-    [120720, 0.14],
-    [228000, 0.20],
-    [301200, 0.31],
-    [560280, 0.35],
-    [null, 0.47]
+    [
+      84120,
+      0.1
+    ],
+    [
+      120720,
+      0.14
+    ],
+    [
+      228000,
+      0.2
+    ],
+    [
+      301200,
+      0.31
+    ],
+    [
+      560280,
+      0.35
+    ],
+    [
+      null,
+      0.47
+    ]
   ],
-  "surtax": { "threshold": 721560, "rate": 0.03 },
+  "surtax": {
+    "threshold": 721560,
+    "rate": 0.03
+  },
   "credit_point_value": 2904,
-  "default_credit_points": { "man": 2.25, "woman": 2.75 },
+  "default_credit_points": {
+    "man": 2.25,
+    "woman": 2.75
+  },
   "bl_self_employed": {
     "reduced_step_annual": 92436,
     "ceiling_annual": 622920,
     "min_income_annual": 41304,
-    "reduced": { "ni": 0.0447, "health": 0.0323 },
-    "full": { "ni": 0.1283, "health": 0.0517 }
+    "reduced": {
+      "ni": 0.0447,
+      "health": 0.0323
+    },
+    "full": {
+      "ni": 0.1283,
+      "health": 0.0517
+    }
   },
   "bl_employee": {
     "reduced": 0.0427,
@@ -26,7 +56,7 @@
   "bl_ni_deduction_share": 0.52,
   "_bl_ni_deduction_note": "ניכוי 52% מדמי הביטוח הלאומי (בלי מס בריאות) מההכנסה החייבת לעצמאי. זה מידע כללי ולא מסקילי Skills IL, וצריך אימות מול רואה החשבון.",
   "osek_patur_ceiling": 122833,
-  "esek_zair_normative_expense": 0.30,
+  "esek_zair_normative_expense": 0.3,
   "pension": {
     "s47_deduction_share": 0.11,
     "s47_deduction_max": 25608,
@@ -34,5 +64,46 @@
     "s45a_base_share": 0.05,
     "s45a_base_max": 16440
   },
-  "vat_rate": 0.18
+  "vat_rate": 0.18,
+  "child_credit_points": {
+    "_note": "נקודות זיכוי לילד לפי גיל הילד בשנת המס. מקור: israeli-tax-returns (Skills IL), references/credit-points.md, סעיפים 66(ג)(4) ו-66(ג)(5). 'mother' = ההורה שמקבל את קצבת הילדים.",
+    "bands": [
+      [
+        0,
+        0,
+        2.5,
+        2.5
+      ],
+      [
+        1,
+        2,
+        4.5,
+        4.5
+      ],
+      [
+        3,
+        3,
+        3.5,
+        3.5
+      ],
+      [
+        4,
+        5,
+        2.5,
+        2.5
+      ],
+      [
+        6,
+        17,
+        2.0,
+        1.0
+      ],
+      [
+        18,
+        18,
+        0.5,
+        0.0
+      ]
+    ]
+  }
 }

@@ -32,7 +32,7 @@ and words the question for the accountant. The decision belongs to the user and 
 
 ## Step 1: The profile (short questions, not an interrogation)
 
-**Blocking only:** business type, current advance rate, monthly Bituach Leumi advance. If one is missing, ask and stop.
+**Blocking only:** business type, current advance rate, monthly Bituach Leumi advance, and **children** (how many and each one's birth year, or "none"). If one is missing, ask and stop, in one short message.
 **Everything else does not block.** Run with defaults and list the assumptions in the Step 4 message so the user can correct them.
 If the file has a `פרופיל` (profile) sheet, read it and do not ask again.
 
@@ -46,11 +46,14 @@ Address the user in the grammatical gender that fits them. The traffic-light lin
    30% deduction instead of expenses. If the user does not know, ask "Did the Tax Authority send you an advances booklet?".
 2. **Current advance rate** (percent, on the payment voucher / personal area). If known, how much was paid this year.
 3. **Monthly Bituach Leumi advance** (on the payment page / personal area).
-4. **Credit points:** default 2.25 for a man and 2.75 for a woman. Ask about children, a degree, army discharge, reserve duty
-   only if the user wants precision. Do not guess; state the assumption in the letter.
+4. **Children (required):** how many children and each one's birth year → `children_birth_years` (e.g. `"2019, 2023"`), or `children: 0`.
+   Each child is worth 0.5 to 4.5 credit points by age (2,904 ILS a point), i.e. thousands of shekels, so never skip it.
+   From age 6 the mother gets 2 points and the father 1. If the child allowance is paid to the father, set `child_points_parent: mother`.
+   A degree, army discharge, reserve duty, aliyah: only if the user wants precision, then an explicit `credit_points` (overrides everything).
 5. **Also an employee?** If so: expected annual salary and, if known, the tax withheld from it (December payslip / last year's 106).
    This matters most: the business income "sits" on top of the salary, in the higher brackets.
 6. **Pension deposits as self-employed this year** (optional).
+7. **Withholding at source from clients** since January (optional) → `withholding_ytd`. Reduces the gap; the skill assumes it continues at the same rate.
 
 ## Step 2: The data, 4 ways, the user chooses
 
@@ -64,6 +67,9 @@ Address the user in the grammatical gender that fits them. The traffic-light lin
 No table at all? Generate an empty template:
 `python3 scripts/mikdamot.py template --out תבנית-מקדמות.xlsx`
 
+⚠️ **A row type that is not recognised is not counted** (e.g. "רכישת ציוד", "קבלן משנה"). The script lists them in a ❓ line, and you ask the user.
+"הוצאה - דלק" is read as an expense. A credit note reduces income. Both invoices and receipts ⇒ only the invoices count (same sale);
+receipts only (osek patur) ⇒ they are the income.
 ⚠️ **Amounts before VAT.** If there is only "including VAT", the skill divides by 1.18 for an osek murshe and says so. Not for an osek patur.
 ⚠️ **Last year in the same file = a better forecast.** If last year's data is there, the skill uses its seasonality.
 
@@ -78,8 +84,9 @@ python3 scripts/mikdamot.py check --data <file> [--profile profile.json] \
   ⚠️ A partial month is counted as a full month and distorts the pace. If the current month is not over, set `--as-of` to the end of last month.
   ⚠️ **A month that already ended with no rows** (e.g. it is December and the file ends in October): set `--as-of` to the end of the
   last month with data, and in the Step 4 message ask "Was there no income in November, or is the data missing?". The script also warns about it.
-- The profile as JSON (keys: `business_type`, `gender`, `credit_points`, `mikdamot_rate_percent`, `mikdamot_paid_ytd`,
-  `bl_monthly_advance`, `bl_paid_ytd`, `annual_salary`, `salary_tax_withheld`, `pension_deposits`),
+- The profile as JSON (keys: `business_type`, `gender`, `children_birth_years` / `children`, `child_points_parent`, `credit_points`,
+  `mikdamot_rate_percent`, `mikdamot_paid_ytd`, `bl_monthly_advance`, `bl_paid_ytd`, `annual_salary`, `salary_tax_withheld`,
+  `pension_deposits`, `withholding_ytd`),
   or in the template's `פרופיל` sheet.
 
 The traffic-light line and the three scenarios (`choices`) are shown in Step 4. Of the script's ⚠️ lines, only the estimates
@@ -160,6 +167,10 @@ At the end of every check ask: **"Want me to remind you in two months to check a
 - Osek patur: the forecast decides, not the percentage since the start of the year.
 - 3 months or fewer left: no extreme rate is recommended.
 - The letter contains only the chosen scenario, and the recommendation comes from it, not from the expected scenario.
+- Children's credit points in six age bands (2.5 · 4.5 · 3.5 · 2.5 · 2/1 · 0.5).
+- An unrecognised row type is never counted as income; an invoice and a receipt for the same sale are not counted twice.
+- Lowering advances: the letter mentions linkage and interest, and for Bituach Leumi the effect on benefits (maternity allowance).
+- Year end: next to a one-time payment, a pension or keren hishtalmut deposit as the alternative.
 - The next check is never set for today or the past.
 
 ## Sources and annual update

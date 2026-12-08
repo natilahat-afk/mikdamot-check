@@ -272,3 +272,100 @@ class TestParsing(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ReviewFindings(unittest.TestCase):
+    """ממצאי הסקירה של Skills IL (issue #2)."""
+
+    def test_child_points_by_age_band(self):
+        # הדוגמה מהסקיל: אישה עם ילדים בני 3 ו-7 = 8.25
+        self.assertEqual(M.credit_points({"gender": "woman", "children_birth_years": "2023, 2019"}, R), 8.25)
+        # אב: שנת לידה 2.5, בן 6 = 1.0, שנת 18 = 0
+        self.assertEqual(M.credit_points({"gender": "man", "children_birth_years": [2026, 2020, 2008]}, R), 5.75)
+        # בני 1-2 = 4.5, האם מקבלת 0.5 בשנת ה-18
+        self.assertEqual(M.credit_points({"gender": "woman", "children_birth_years": [2025, 2008]}, R), 2.75 + 4.5 + 0.5)
+        self.assertEqual(M.credit_points({"gender": "man", "children": 0}, R), 2.25)
+        self.assertEqual(M.credit_points({"gender": "man", "credit_points": 7}, R), 7.0)
+
+    def test_children_lower_tax(self):
+        tx = flat_year(30000, 5000)
+        base = {"business_type": "murshe", "gender": "woman", "mikdamot_rate_percent": 10, "bl_monthly_advance": 3000}
+        a = M.check(tx, dict(base, children=0), R, dt.date(2026, 6, 30))
+        b = M.check(tx, dict(base, children_birth_years="2025,2023"), R, dt.date(2026, 6, 30))
+        diff = a["scenarios"]["expected"]["income_tax"] - b["scenarios"]["expected"]["income_tax"]
+        self.assertAlmostEqual(diff, (4.5 + 3.5) * R["credit_point_value"], delta=1)
+
+    def test_children_unknown_is_asked(self):
+        res = M.check(flat_year(20000), {"business_type": "murshe", "mikdamot_rate_percent": 5}, R, dt.date(2026, 6, 30))
+        self.assertTrue(res.get("children_unknown"))
+        res = M.check(flat_year(20000), {"business_type": "murshe", "children": 0}, R, dt.date(2026, 6, 30))
+        self.assertFalse(res.get("children_unknown"))
+
+    def test_unknown_types_not_counted_as_income(self):
+        p = write_csv([["תאריך", "סוג", "סכום לפני מע\"מ"],
+                       ["2026-01-10", "חשבונית מס", "10000"],
+                       ["2026-02-03", "הוצאה - דלק", "500"],
+                       ["2026-02-05", "רכישת ציוד", "3000"],
+                       ["2026-02-06", "קבלן משנה", "2000"]])
+        tx, notes = M.parse_transactions(p)
+        inc = sum(t["amount"] for t in tx if t["kind"] == "income")
+        exp = sum(t["amount"] for t in tx if t["kind"] == "expense")
+        self.assertEqual(inc, 10000)
+        self.assertEqual(exp, 500)
+        q = [n for n in notes if n.startswith(M.UNKNOWN_PREFIX)]
+        self.assertEqual(len(q), 1)
+        self.assertIn("רכישת ציוד", q[0])
+        self.assertIn("קבלן משנה", q[0])
+
+    def test_invoice_and_receipt_not_double_counted(self):
+        p = write_csv([["תאריך", "סוג", "סכום לפני מע\"מ"],
+                       ["2026-01-10", "חשבונית מס", "10000"],
+                       ["2026-01-12", "קבלה", "10000"]])
+        tx, notes = M.parse_transactions(p)
+        self.assertEqual(sum(t["amount"] for t in tx if t["kind"] == "income"), 10000)
+        self.assertTrue(any("קבלות" in n for n in notes))
+
+    def test_receipts_only_are_income(self):
+        # עוסק פטור מוציא קבלות בלבד: הן ההכנסה
+        p = write_csv([["תאריך", "סוג", "סכום"], ["2026-01-10", "קבלה", "4000"], ["2026-02-10", "קבלה", "6000"]])
+        tx, _ = M.parse_transactions(p, "patur")
+        self.assertEqual(sum(t["amount"] for t in tx if t["kind"] == "income"), 10000)
+
+    def test_credit_note_reduces_income(self):
+        p = write_csv([["תאריך", "סוג", "סכום"], ["2026-01-10", "חשבונית", "10000"], ["2026-01-20", "חשבונית זיכוי", "1500"]])
+        tx, _ = M.parse_transactions(p)
+        self.assertEqual(sum(t["amount"] for t in tx if t["kind"] == "income"), 8500)
+
+    def test_withholding_reduces_gap(self):
+        tx = flat_year(30000, 0)
+        base = {"business_type": "murshe", "children": 0, "mikdamot_rate_percent": 5, "bl_monthly_advance": 3000}
+        a = M.check(tx, base, R, dt.date(2026, 6, 30))
+        b = M.check(tx, dict(base, withholding_ytd=9000), R, dt.date(2026, 6, 30))
+        # 9,000 עד יוני, ובאותו שיעור עד סוף השנה = 18,000
+        self.assertAlmostEqual(a["scenarios"]["expected"]["gap_tax"] - b["scenarios"]["expected"]["gap_tax"], 18000, delta=1)
+
+    def test_lowering_lines(self):
+        tx = flat_year(15000, 3000)
+        prof = {"business_type": "murshe", "children": 0, "mikdamot_rate_percent": 25, "bl_monthly_advance": 6000}
+        res = M.check(tx, prof, R, dt.date(2026, 4, 30))
+        tax, bl = M.recommendation(res, prof, "expected")
+        self.assertIn("להוריד", tax)
+        self.assertIn("הצמדה וריבית", tax)
+        self.assertIn("דמי לידה", bl)
+
+    def test_year_end_pension_alternative(self):
+        tx = flat_year(40000, 2000)
+        prof = {"business_type": "murshe", "children": 0, "mikdamot_rate_percent": 3, "bl_monthly_advance": 1000}
+        res = M.check(tx, prof, R, dt.date(2026, 10, 31))
+        tax, _ = M.recommendation(res, prof, "expected")
+        self.assertIn("חד-פעמי", tax)
+        self.assertIn("קרן השתלמות", tax)
+
+    def test_employee_bl_classification_line(self):
+        tx = flat_year(10000, 0)
+        prof = {"business_type": "murshe", "children": 0, "annual_salary": 120000, "mikdamot_rate_percent": 5, "bl_monthly_advance": 500}
+        res = M.check(tx, prof, R, dt.date(2026, 6, 30))
+        self.assertIn("הכנסה שלא מעבודה", M.render_letter(res, prof))
+        prof.pop("annual_salary")
+        res = M.check(tx, prof, R, dt.date(2026, 6, 30))
+        self.assertNotIn("הכנסה שלא מעבודה", M.render_letter(res, prof))
